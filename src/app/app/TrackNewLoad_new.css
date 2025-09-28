@@ -29,7 +29,7 @@
   color: #444;
 }
 
-.add-btn {
+.add-btn, .card button {
   background: #007bff;
   color: white;
   border: none;

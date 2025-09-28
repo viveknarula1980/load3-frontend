@@ -1,5 +1,5 @@
-import Home from './app/Home';
+import SignIn from './components/SignIn';
 
 export default function Page() {
-  return <Home />;
+  return <SignIn />;
 }

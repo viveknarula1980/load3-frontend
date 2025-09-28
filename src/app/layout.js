@@ -1,5 +1,6 @@
 import './globals.css'
 import { Inter } from 'next/font/google'
+import AuthProvider from './contexts/AuthContext'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -20,8 +21,15 @@ export default function RootLayout({ children }) {
           async
           defer
         ></script>
+        {/* Firebase SDK */}
+        <script type="module" src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+        <script type="module" src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
       </head>
-      <body className="bg-gray-100">{children}</body>
+      <body className="bg-gray-100">
+        <AuthProvider>
+          {children}
+        </AuthProvider>
+      </body>
     </html>
   );
 }

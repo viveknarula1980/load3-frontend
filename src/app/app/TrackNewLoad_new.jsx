@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./TrackNewLoad.css";
 
-const BACKEND = " http://localhost:3000";
+
+const BACKEND = "https://loadd0-backend-1.onrender.com";
 
 export default function TrackNewLoad() {
   const [geofence, setGeofence] = useState(0.25);
@@ -95,9 +96,18 @@ export default function TrackNewLoad() {
 
       console.log("📤 Sending payload to backend:", payload);
 
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert("Please login first to create a load.");
+        return;
+      }
+      console.log("Token:", token);
       const res = await fetch(`${BACKEND}/api/loads`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          'Authorization': `Bearer ${token}`,
+        },
         body: JSON.stringify(payload),
       });
 

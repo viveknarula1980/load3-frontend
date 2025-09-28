@@ -1,0 +1,11 @@
+{
+  "/_not-found/page": "app/_not-found/page.js",
+  "/page": "app/page.js",
+  "/admin/login/page": "app/admin/login/page.js",
+  "/app/Home/page": "app/app/Home/page.js",
+  "/TrackNewLoad/page": "app/TrackNewLoad/page.js",
+  "/dashboard/page": "app/dashboard/page.js",
+  "/admin/dashboard/page": "app/admin/dashboard/page.js",
+  "/tracking/[id]/page": "app/tracking/[id]/page.js",
+  "/track/[id]/page": "app/track/[id]/page.js"
+}

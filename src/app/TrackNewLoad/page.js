@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import io from 'socket.io-client';
 import './TrackNewLoad.css';
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://backend-23gf.onrender.com';
+const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://loadd0-backend-1.onrender.com';
 const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyCnMo9hEXw5QQTNAkXCxEan0QUT1oXNL00';
 
 export default function TrackNewLoad() {
@@ -15,8 +15,10 @@ export default function TrackNewLoad() {
   ]);
   const [driverPhone, setDriverPhone] = useState('');
   const [currentLoad, setCurrentLoad] = useState(null);
+  const [loadId, setLoadId] = useState(null);
   const [loadStatus, setLoadStatus] = useState('');
   const [driverLocation, setDriverLocation] = useState(null);
+  const [events, setEvents] = useState([]);
   const [error, setError] = useState(null);
 
   const mapRef = useRef(null);
@@ -139,10 +141,20 @@ export default function TrackNewLoad() {
       return setError('All stops must have valid addresses with coordinates!');
 
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('Please login first to create a load.');
+        return;
+      }
+      console.log("Token:", token);
+
       const payload = { driverPhone, geofence, stops };
       const res = await fetch(`${BACKEND}/api/loads`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify(payload),
       });
 
@@ -153,7 +165,9 @@ export default function TrackNewLoad() {
 
       const load = await res.json();
       setCurrentLoad(load);
+      setLoadId(load.id);
       setLoadStatus('Created');
+      setEvents(load.events || []);
       setError(null);
       showStopsOnMap(load.stops);
       initSocket(load.id);
@@ -170,10 +184,12 @@ export default function TrackNewLoad() {
     socketRef.current = io(BACKEND);
     socketRef.current.emit('join_load', loadId);
 
-    socketRef.current.on('loadsUpdated', (loads) => {
-      const load = loads.find((l) => l.id === loadId);
-      if (load) {
+    socketRef.current.on('loadsUpdated', (data) => {
+      const load = data.load;
+      if (load && load.id === loadId) {
+        setCurrentLoad(load);
         setLoadStatus(load.status);
+        setEvents(load.events || []);
         if (load.driverLocation) {
           setDriverLocation(load.driverLocation);
           updateDriverMarker(load.driverLocation);
@@ -186,6 +202,32 @@ export default function TrackNewLoad() {
       updateDriverMarker(loc);
     });
   };
+
+  /* ------------------ Poll for load updates ------------------ */
+  useEffect(() => {
+    if (!loadId) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${BACKEND}/api/loads/${loadId}`);
+        if (res.ok) {
+          const updatedLoad = await res.json();
+          setCurrentLoad(updatedLoad);
+          setLoadStatus(updatedLoad.status);
+          setEvents(updatedLoad.events || []);
+          if (updatedLoad.driverLocation && (!driverLocation || updatedLoad.driverLocation.timestamp > (driverLocation.timestamp || 0))) {
+            setDriverLocation(updatedLoad.driverLocation);
+            updateDriverMarker(updatedLoad.driverLocation);
+          }
+          showStopsOnMap(updatedLoad.stops);
+        }
+      } catch (err) {
+        console.error('Polling error:', err);
+      }
+    }, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(interval);
+  }, [loadId, driverLocation]);
 
   /* ------------------ Update driver marker ------------------ */
   const updateDriverMarker = (loc) => {
@@ -240,13 +282,14 @@ export default function TrackNewLoad() {
     <div className="page" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div className="main">
         <div className="card">
+        <div className="card-inner">
           <h2>Track New Load</h2>
           <button className="create-btn" onClick={handleCreateLoad}>
             {currentLoad ? 'Track Load' : 'Create Load'}
           </button>
-
+          </div>
           {error && <p style={{ color: 'red' }}>{error}</p>}
-
+<div className='form-main'>
           <div className="field">
             <div className="phone-input">
               <span className="flag">🇺🇸 +1</span>
@@ -259,7 +302,16 @@ export default function TrackNewLoad() {
               />
             </div>
           </div>
+          <div className="slide-button">
+              <label className="button">
+                <input type="checkbox" />
+                <span></span>
+                <span></span>
+                <span></span>
+              </label>
+            </div>
 
+          
           {stops.map((stop, idx) => (
             <div className="stop-panel" key={stop.id}>
               <span>{stop.type === 'pickup' ? '📍 Pickup' : '🏁 Drop-off'} {idx + 1}</span>
@@ -280,7 +332,7 @@ export default function TrackNewLoad() {
 
           <button onClick={handleAddStop} disabled={!!currentLoad}>+ Add Stop</button>
 
-          <div>
+          <div className='range-main'>
             <label>Geofence: {geofence} Miles</label>
             <input
               type="range"
@@ -295,18 +347,63 @@ export default function TrackNewLoad() {
 
           {currentLoad && (
             <div>
-              <p>Tracking URL: <a href={currentLoad.trackingUrl} target="_blank" rel="noreferrer">{currentLoad.trackingUrl}</a></p>
+              <p className='tracking_url'>Tracking URL: <a href={currentLoad.trackingUrl} target="_blank" rel="noreferrer">{currentLoad.trackingUrl}</a></p>
               <button onClick={handleNavigate}>🚀 Open Tracking Page</button>
+              <div className='progressList_item'>
               <p>Status: {loadStatus}</p>
+              </div>
 
-              {driverLocation && loadStatus === 'Confirmed' && (
+              {loadStatus === 'Confirmed' && (
                 <div>
-                  <p>Driver Location: {driverLocation.city || `${driverLocation.lat}, ${driverLocation.lng}`}</p>
-                  <p>Last Update: {new Date(driverLocation.timestamp).toLocaleString()}</p>
+                  <div className='progressList_item'>
+                  <p>Driver Phone: {currentLoad.driverPhone}</p>
+                  </div>
+                  {driverLocation && (
+                    <div>
+                      <div className='progressList_item'>
+                      <p>Driver Location: {driverLocation.city || `${driverLocation.lat}, ${driverLocation.lng}`}</p>
+                      </div>
+                      <div className='progressList_item'>
+                      <p>Last Update: {new Date(driverLocation.timestamp).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* Timeline of Events */}
+              {events.length > 0 && (
+                <div className="timeline-section">
+                  <h3>Load Updates Timeline</h3>
+                  <div className="timeline">
+                    {events.map((event, index) => (
+                      <div key={index} className="timeline-item">
+                        <div className="timeline-content">
+                          <p className="event-type">
+                            {event.type === 'Created' && '📦 Load Created'}
+                            {event.type === 'Confirmed' && '✅ Load Confirmed'}
+                            {event.type === 'Canceled' && '❌ Load Canceled'}
+                            {event.type === 'LocationUpdate' && '📍 Location Updated'}
+                          </p>
+                          {event.type === 'LocationUpdate' && event.meta && (
+                            <p className="event-detail">
+                              {event.meta.city || `${event.meta.lat}, ${event.meta.lng}`}
+                            </p>
+                          )}
+                          <p className="event-time">
+                            {new Date(event.ts).toLocaleString()}
+                          </p>
+                        </div>
+                        {index < events.length - 1 && <div className="timeline-line"></div>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
             </div>
           )}
+          </div>
         </div>
       </div>
 
